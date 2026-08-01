@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HomeForge — The Guild of Hearth & Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;500;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --stone-900:#211f1c;
+  --stone-800:#2c2925;
+  --stone-700:#3b372f;
+  --stone-600:#514b40;
+  --royal-900:#0f1f3d;
+  --royal-700:#1b3a6b;
+  --royal-500:#2f5591;
+  --royal-400:#4b76b8;
+  --gold-700:#8a6a1f;
+  --gold-500:#b8912f;
+  --gold-400:#d4ac4a;
+  --gold-300:#e8c565;
+  --parchment:#eee0c3;
+  --parchment-light:#f8f1de;
+  --parchment-dark:#e0cfa0;
+  --cream:#f7f2e7;
+  --ink:#2a2420;
+  --ink-soft:#4a4038;
+  --ember:#e2a13b;
+  --ok:#3e7d4c;
+  --warn:#a8442f;
+  --shadow-deep: 0 20px 50px rgba(0,0,0,0.45);
+  --radius-card: 4px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse at 20% -10%, rgba(47,85,145,0.25), transparent 45%),
+    radial-gradient(ellipse at 85% 10%, rgba(184,145,47,0.15), transparent 40%),
+    linear-gradient(180deg, var(--stone-900), #1a1815 55%, #16140f);
+  color: var(--parchment-light);
+  font-family:'Spectral', serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+.stone-texture{
+  position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0.5;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 90px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.06) 0 2px, transparent 2px 140px);
+}
+@media (prefers-reduced-motion: no-preference){
+  .motes{position:fixed; inset:0; pointer-events:none; z-index:1;}
+  .mote{
+    position:absolute; width:3px; height:3px; border-radius:50%;
+    background: radial-gradient(circle, var(--gold-300), transparent 70%);
+    opacity:0.55; filter: blur(0.3px);
+    animation: float-up linear infinite;
+  }
+  @keyframes float-up{
+    0%{ transform: translateY(0) translateX(0); opacity:0;}
+    10%{opacity:0.7;}
+    90%{opacity:0.4;}
+    100%{ transform: translateY(-100vh) translateX(20px); opacity:0;}
+  }
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+}
+
+.wrap{ position:relative; z-index:2; max-width:1400px; margin:0 auto; padding: 28px 24px 80px;}
+
+/* ---------- HEADER ---------- */
+.hero{ text-align:center; padding: 18px 10px 30px; position:relative;}
+.hero-title{
+  font-family:'Cinzel Decorative', serif;
+  font-weight:900;
+  font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+  letter-spacing:0.02em;
+  margin:0;
+  background: linear-gradient(180deg, var(--gold-300) 10%, var(--gold-500) 55%, var(--gold-700) 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow: 0 2px 0 rgba(0,0,0,0.3);
+}
+.hero-sub{
+  font-family:'Cinzel', serif;
+  font-size: 0.98rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--royal-400);
+  margin-top: 10px;
+}
+.hero-rule{
+  width:min(560px,80%); height:1px; margin: 20px auto 0;
+  background: linear-gradient(90deg, transparent, var(--gold-500), transparent);
+}
+.hero-rule::before{ content:'✦'; display:block; margin-top:-11px; color:var(--gold-400); font-size:14px;}
+
+/* ---------- GUILD TRAIL (progress) ---------- */
+.trail{
+  display:flex; align-items:center; justify-content:center; gap:0;
+  margin: 34px auto 10px; max-width: 720px;
+}
+.trail-node{
+  display:flex; flex-direction:column; align-items:center; gap:8px; width:150px; text-align:center;
+}
+.trail-medallion{
+  width:56px; height:56px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:24px;
+  background: radial-gradient(circle at 35% 30%, var(--stone-600), var(--stone-800) 70%);
+  border: 2px solid var(--stone-600);
+  transition: all .5s ease;
+  position:relative;
+}
+.trail-medallion.active{
+  border-color: var(--gold-400);
+  box-shadow: 0 0 0 4px rgba(212,172,74,0.15), 0 0 22px rgba(212,172,74,0.55);
+  background: radial-gradient(circle at 35% 30%, var(--royal-500), var(--royal-900) 75%);
+}
+.trail-medallion.done{
+  border-color: var(--gold-500);
+  background: radial-gradient(circle at 35% 30%, var(--gold-400), var(--gold-700) 80%);
+}
+.trail-label{ font-family:'Cinzel', serif; font-size:0.72rem; letter-spacing:0.1em; text-transform:uppercase; color: var(--stone-600);}
+.trail-node.active .trail-label, .trail-node.done .trail-label{ color: var(--gold-300);}
+.trail-line{ flex:1; height:2px; background: var(--stone-700); margin: 0 -4px 26px; position:relative; max-width:120px;}
+.trail-line.lit{ background: linear-gradient(90deg, var(--gold-500), var(--gold-300)); }
+
+/* ---------- PANELS GRID ---------- */
+.panels{
+  display:grid; grid-template-columns: repeat(3, 1fr); gap:22px; margin-top:34px; align-items:start;
+}
+@media (max-width: 980px){ .panels{ grid-template-columns: 1fr; } }
+
+.panel{
+  background: linear-gradient(180deg, var(--stone-800), var(--stone-900));
+  border: 1px solid var(--stone-600);
+  border-radius: 8px;
+  box-shadow: var(--shadow-deep), inset 0 1px 0 rgba(255,255,255,0.04);
+  overflow:hidden;
+  display:flex; flex-direction:column;
+  min-height: 340px;
+}
+.panel-head{
+  display:flex; align-items:center; gap:12px;
+  padding:16px 18px;
+  background: linear-gradient(180deg, rgba(47,85,145,0.18), transparent);
+  border-bottom: 1px solid var(--stone-600);
+}
+.avatar{
+  width:46px; height:46px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:22px;
+  background: radial-gradient(circle at 35% 30%, var(--royal-500), var(--royal-900) 80%);
+  border: 2px solid var(--gold-500);
+  box-shadow: 0 0 14px rgba(184,145,47,0.35);
+}
+.panel-titles{ flex:1; min-width:0;}
+.panel-name{ font-family:'Cinzel', serif; font-weight:700; font-size:1.05rem; color: var(--gold-300); letter-spacing:0.02em;}
+.panel-role{ font-size:0.72rem; color: var(--royal-400); text-transform:uppercase; letter-spacing:0.08em; margin-top:2px;}
+.status-badge{
+  font-family:'IBM Plex Mono', monospace; font-size:0.65rem; letter-spacing:0.05em; text-transform:uppercase;
+  padding:4px 9px; border-radius:20px; border:1px solid var(--stone-600); color: var(--stone-600); white-space:nowrap;
+}
+.status-badge.idle{ color:#8a8378; border-color:#5a544a;}
+.status-badge.thinking{ color: var(--gold-300); border-color: var(--gold-500); animation: pulse-badge 1.4s ease-in-out infinite;}
+.status-badge.active{ color:#bcd4ff; border-color: var(--royal-400);}
+.status-badge.done{ color:#9fdca8; border-color: var(--ok);}
+.status-badge.error{ color:#f2a08e; border-color: var(--warn);}
+@keyframes pulse-badge{ 0%,100%{opacity:1;} 50%{opacity:0.45;} }
+
+.panel-body{ padding:16px 18px 18px; flex:1; display:flex; flex-direction:column; gap:12px; overflow-y:auto; max-height:640px;}
+.panel-body::-webkit-scrollbar{ width:8px;}
+.panel-body::-webkit-scrollbar-thumb{ background: var(--stone-600); border-radius:4px;}
+
+.empty-state{
+  margin:auto; text-align:center; padding: 30px 10px; color:#7d766a; font-size:0.9rem;
+}
+.empty-state .rune{ font-size:28px; display:block; margin-bottom:10px; opacity:0.6;}
+
+/* chat bubbles for Summoner */
+.msg{ max-width:92%; padding:11px 14px; border-radius:6px; font-size:0.95rem; line-height:1.5;}
+.msg.ai{
+  align-self:flex-start;
+  background: var(--parchment); color: var(--ink);
+  border: 1px solid var(--parchment-dark);
+  border-top-left-radius:0;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+}
+.msg.user{
+  align-self:flex-end;
+  background: linear-gradient(180deg, var(--royal-500), var(--royal-700));
+  color: var(--cream);
+  border-top-right-radius:0;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+}
+.msg p{ margin:0 0 8px; }
+.msg p:last-child{ margin-bottom:0; }
+.msg ul, .msg ol{ margin:6px 0; padding-left:20px;}
+.msg strong{ color: var(--royal-700); }
+.msg.user strong{ color: var(--gold-300); }
+.msg-row{ display:flex; flex-direction:column;}
+
+.chat-flow{ display:flex; flex-direction:column; gap:10px; }
+
+.input-row{ display:flex; gap:8px; margin-top:auto; padding-top:8px;}
+.input-row input{
+  flex:1; padding:11px 13px; border-radius:5px; border:1px solid var(--stone-600);
+  background: var(--stone-700); color: var(--parchment-light); font-family:'Spectral',serif; font-size:0.95rem;
+}
+.input-row input::placeholder{ color:#8a8378; }
+.input-row input:focus{ outline:2px solid var(--gold-500); outline-offset:1px;}
+.btn{
+  font-family:'Cinzel', serif; font-weight:600; letter-spacing:0.03em; font-size:0.82rem;
+  padding:11px 18px; border-radius:5px; border:1px solid var(--gold-500); cursor:pointer;
+  background: linear-gradient(180deg, var(--gold-400), var(--gold-700));
+  color: var(--ink); text-transform:uppercase; transition: transform .15s ease, box-shadow .15s ease;
+}
+.btn:hover{ transform: translateY(-1px); box-shadow: 0 4px 14px rgba(184,145,47,0.4);}
+.btn:active{ transform: translateY(0);}
+.btn:disabled{ opacity:0.45; cursor:not-allowed; transform:none; box-shadow:none;}
+.btn.secondary{
+  background: transparent; color: var(--gold-300); border-color: var(--stone-600);
+}
+.btn.secondary:hover{ border-color: var(--gold-500); box-shadow:none;}
+.btn.small{ padding:7px 12px; font-size:0.7rem;}
+.btn.full{ width:100%; }
+
+/* Home profile scroll (inside Summoner panel) */
+.profile-scroll{
+  background: var(--parchment); color: var(--ink); border-radius:5px; padding:14px 16px;
+  border:1px solid var(--parchment-dark); box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  font-size:0.85rem;
+}
+.profile-scroll h4{
+  font-family:'Cinzel', serif; margin:0 0 8px; color: var(--royal-700); font-size:0.82rem;
+  text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid var(--parchment-dark); padding-bottom:6px;
+}
+.profile-grid{ display:grid; grid-template-columns: 1fr 1fr; gap: 4px 14px;}
+.profile-item{ font-size:0.8rem; line-height:1.5; }
+.profile-item b{ color: var(--royal-700); display:block; font-family:'IBM Plex Mono',monospace; font-size:0.62rem; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:1px;}
+
+/* Loading rune */
+.loading-line{ display:flex; align-items:center; gap:10px; color: var(--gold-300); font-family:'Cinzel', serif; font-size:0.82rem; padding:8px 2px;}
+.rune-spin{
+  width:18px; height:18px; border-radius:50%; border:2px solid rgba(212,172,74,0.25); border-top-color: var(--gold-300);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin{ to{ transform: rotate(360deg);} }
+
+/* Listing cards (Seeker) */
+.listing-card{
+  background: var(--parchment-light); color: var(--ink); border-radius:6px; overflow:hidden;
+  border:1px solid var(--parchment-dark); box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+}
+.listing-photo{
+  height:120px; position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.match-badge{
+  position:absolute; top:8px; right:8px; background: var(--royal-900); color: var(--gold-300);
+  font-family:'IBM Plex Mono', monospace; font-size:0.72rem; font-weight:600; padding:4px 9px; border-radius:20px;
+  border:1px solid var(--gold-500);
+}
+.listing-body{ padding:12px 14px 14px;}
+.listing-price{ font-family:'Cinzel', serif; font-weight:700; color: var(--royal-700); font-size:1.05rem;}
+.listing-addr{ font-size:0.82rem; color: var(--ink-soft); margin-top:1px; margin-bottom:8px;}
+.listing-stats{
+  display:flex; flex-wrap:wrap; gap:6px 10px; font-family:'IBM Plex Mono', monospace; font-size:0.68rem;
+  color: var(--ink-soft); border-top:1px dashed var(--parchment-dark); border-bottom:1px dashed var(--parchment-dark);
+  padding: 7px 0; margin-bottom:8px;
+}
+.listing-stats span b{ color: var(--ink); }
+.listing-section-label{ font-family:'Cinzel', serif; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em; color: var(--royal-700); margin: 8px 0 3px;}
+.listing-text{ font-size:0.8rem; line-height:1.45; color: var(--ink-soft);}
+.pros-cons{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;}
+.pros-cons ul{ margin:2px 0 0; padding-left:16px; font-size:0.76rem; line-height:1.4;}
+.pros-cons .pros li{ color:#2e6b3c; }
+.pros-cons .cons li{ color:#8a4128; }
+.listing-actions{ display:flex; gap:8px; margin-top:10px;}
+.listing-link{ font-size:0.75rem; color: var(--royal-500); text-decoration:none; align-self:center;}
+.listing-link:hover{ text-decoration:underline; }
+.listing-card.selected{ outline:3px solid var(--gold-500); }
+
+/* house icon (procedural illustration) */
+.house-icon{ width:100%; height:100%; }
+
+/* Forgemaster */
+.verdict-card{
+  background: var(--parchment); color:var(--ink); border-radius:6px; padding:14px 16px;
+  border:1px solid var(--parchment-dark); box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+}
+.verdict-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;}
+.verdict-score{ font-family:'Cinzel Decorative', serif; font-size:1.6rem; color: var(--royal-700);}
+.verdict-tag{
+  font-family:'Cinzel', serif; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em;
+  padding:4px 10px; border-radius:20px; background: var(--royal-700); color: var(--parchment-light);
+}
+.forge-content{ font-size:0.88rem; line-height:1.6; color: var(--parchment-light); }
+.forge-content h5{ font-family:'Cinzel', serif; color: var(--gold-300); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em; margin: 14px 0 6px;}
+.forge-content h5:first-child{ margin-top:0; }
+.forge-content ul{ padding-left:18px; margin:4px 0;}
+.forge-content strong{ color: var(--gold-300); }
+.forge-content p{ margin: 0 0 8px; }
+
+.error-box{
+  background: rgba(168,68,47,0.15); border:1px solid var(--warn); color:#f2c4b8;
+  padding:10px 12px; border-radius:5px; font-size:0.82rem; display:flex; flex-direction:column; gap:8px;
+}
+
+/* Footer flavor */
+.footer-note{
+  text-align:center; margin-top: 46px; color:#6b6459; font-size:0.78rem; font-family:'Cinzel', serif; letter-spacing:0.05em;
+}
+
+/* intro overlay */
+.intro-card{
+  max-width:640px; margin: 40px auto 0; text-align:center; padding: 34px 30px;
+  background: linear-gradient(180deg, var(--stone-800), var(--stone-900));
+  border:1px solid var(--stone-600); border-radius:10px; box-shadow: var(--shadow-deep);
+}
+.intro-card p{ color:#c9c1b1; line-height:1.7; font-size:1rem;}
+.intro-icons{ display:flex; justify-content:center; gap:26px; margin: 20px 0 26px;}
+.intro-icons .avatar{ width:54px; height:54px; font-size:26px; }
+
+::selection{ background: var(--gold-500); color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="stone-texture"></div>
+<div class="motes" id="motes"></div>
+
+<div class="wrap">
+  <div class="hero">
+    <h1 class="hero-title">HomeForge</h1>
+    <div class="hero-sub">The Guild of Hearth &amp; Home</div>
+    <div class="hero-rule"></div>
+  </div>
+
+  <div class="trail" id="trail">
+    <div class="trail-node" data-node="summoner">
+      <div class="trail-medallion" id="medallion-summoner">🧙</div>
+      <div class="trail-label">The Summoner</div>
+    </div>
+    <div class="trail-line" id="line-1"></div>
+    <div class="trail-node" data-node="seeker">
+      <div class="trail-medallion" id="medallion-seeker">🗺️</div>
+      <div class="trail-label">The Seeker</div>
+    </div>
+    <div class="trail-line" id="line-2"></div>
+    <div class="trail-node" data-node="forgemaster">
+      <div class="trail-medallion" id="medallion-forgemaster">⚒️</div>
+      <div class="trail-label">The Forgemaster</div>
+    </div>
+  </div>
+
+  <div id="intro" class="intro-card">
+    <div class="intro-icons">
+      <div class="avatar">🧙</div><div class="avatar">🗺️</div><div class="avatar">⚒️</div>
+    </div>
+    <p>Three guild masters await your quest. <strong style="color:var(--gold-300)">The Summoner</strong> will come to know your heart's true needs. <strong style="color:var(--gold-300)">The Seeker</strong> will scour the realm's listings for homes worthy of you. <strong style="color:var(--gold-300)">The Forgemaster</strong> will test your chosen home upon the anvil, and counsel you as a true homeowner.</p>
+    <button class="btn" id="begin-btn">Begin the Quest</button>
+  </div>
+
+  <div class="panels" id="panels" style="display:none;">
+    <!-- SUMMONER PANEL -->
+    <section class="panel" id="panel-summoner">
+      <div class="panel-head">
+        <div class="avatar">🧙</div>
+        <div class="panel-titles">
+          <div class="panel-name">The Summoner</div>
+          <div class="panel-role">Keeper of the Home Profile</div>
+        </div>
+        <div class="status-badge idle" id="status-summoner">Idle</div>
+      </div>
+      <div class="panel-body" id="body-summoner">
+        <div class="empty-state"><span class="rune">✦</span>The Summoner awaits your quest.</div>
+      </div>
+    </section>
+
+    <!-- SEEKER PANEL -->
+    <section class="panel" id="panel-seeker">
+      <div class="panel-head">
+        <div class="avatar">🗺️</div>
+        <div class="panel-titles">
+          <div class="panel-name">The Seeker</div>
+          <div class="panel-role">Cartographer of Listings</div>
+        </div>
+        <div class="status-badge idle" id="status-seeker">Idle</div>
+      </div>
+      <div class="panel-body" id="body-seeker">
+        <div class="empty-state"><span class="rune">🗺️</span>The map is still rolled. Complete your Home Profile to begin the search.</div>
+      </div>
+    </section>
+
+    <!-- FORGEMASTER PANEL -->
+    <section class="panel" id="panel-forgemaster">
+      <div class="panel-head">
+        <div class="avatar">⚒️</div>
+        <div class="panel-titles">
+          <div class="panel-name">The Forgemaster</div>
+          <div class="panel-role">Anvil of Truth &amp; Counsel</div>
+        </div>
+        <div class="status-badge idle" id="status-forgemaster">Idle</div>
+      </div>
+      <div class="panel-body" id="body-forgemaster">
+        <div class="empty-state"><span class="rune">⚒️</span>The forge is cold. Select a home for the Forgemaster to test.</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer-note">✦ Forged with old magic and modern craft ✦</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- ambient motes ---------------- */
+  var motesEl = document.getElementById('motes');
+  var moteCount = window.innerWidth < 700 ? 10 : 22;
+  for(var i=0;i<moteCount;i++){
+    var m = document.createElement('div');
+    m.className='mote';
+    m.style.left = (Math.random()*100)+'vw';
+    m.style.bottom = (-10 - Math.random()*20)+'vh';
+    m.style.animationDuration = (14+Math.random()*16)+'s';
+    m.style.animationDelay = (Math.random()*20)+'s';
+    motesEl.appendChild(m);
+  }
+
+  /* ---------------- config ---------------- */
+  var API_URL = "https://vibe-proxy-gqv4.onrender.com/v1/chat/completions";
+  var API_KEY = "sk-vibe-summer-2026";
+  var MODEL = "class-chat-model";
+
+  /* ---------------- state ---------------- */
+  var state = {
+    summonerMessages: [], // {role, content} sent to API
+    profile: null,
+    listings: [],
+    selectedListing: null,
+    forgemasterVerdict: null
+  };
+
+  /* ---------------- helpers ---------------- */
+  function $(id){ return document.getElementById(id); }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // very small markdown-ish renderer: **bold**, *italic*, headers (###), lists (- or 1.), paragraphs
+  function renderMarkdown(text){
+    if(!text) return '';
+    var lines = text.split(/\r?\n/);
+    var html = '';
+    var inUl = false, inOl = false;
+    function closeLists(){
+      if(inUl){ html+='</ul>'; inUl=false; }
+      if(inOl){ html+='</ol>'; inOl=false; }
+    }
+    lines.forEach(function(raw){
+      var line = raw.trim();
+      if(line === ''){ closeLists(); return; }
+      var h = line.match(/^#{1,4}\s+(.*)/);
+      if(h){ closeLists(); html += '<h5>'+inline(h[1])+'</h5>'; return; }
+      var ol = line.match(/^\d+[\.\)]\s+(.*)/);
+      if(ol){ if(!inOl){ closeLists(); html+='<ol>'; inOl=true;} html+='<li>'+inline(ol[1])+'</li>'; return; }
+      var ul = line.match(/^[-*•]\s+(.*)/);
+      if(ul){ if(!inUl){ closeLists(); html+='<ul>'; inUl=true;} html+='<li>'+inline(ul[1])+'</li>'; return; }
+      closeLists();
+      html += '<p>'+inline(line)+'</p>';
+    });
+    closeLists();
+    return html;
+    function inline(s){
+      s = escapeHtml(s);
+      s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
+      return s;
+    }
+  }
+
+  function extractFence(text, tag){
+    // matches ```TAG ... ```` (case sensitive tag) possibly with json alias
+    var re = new RegExp('```(?:'+tag+')\\s*([\\s\\S]*?)```', 'i');
+    var m = text.match(re);
+    if(!m) return null;
+    var body = m[1].trim();
+    var rest = text.slice(0, m.index) + text.slice(m.index + m[0].length);
+    return { raw: body, rest: rest.trim() };
+  }
+
+  function tryParseJson(str){
+    try{ return JSON.parse(str); } catch(e){ return null; }
+  }
+
+  function setStatus(agent, kind, label){
+    var el = $('status-'+agent);
+    el.className = 'status-badge ' + kind;
+    el.textContent = label;
+  }
+
+  function litTrail(agent){
+    var order = ['summoner','seeker','forgemaster'];
+    var idx = order.indexOf(agent);
+    order.forEach(function(a, i){
+      var med = $('medallion-'+a);
+      if(i < idx){ med.className = 'trail-medallion done'; }
+      else if(i === idx){ med.className = 'trail-medallion active'; }
+      else { med.className = 'trail-medallion'; }
+    });
+    if(idx >= 1) $('line-1').className = 'trail-line lit';
+    if(idx >= 2) $('line-2').className = 'trail-line lit';
+  }
+
+  function scrollBody(id){
+    var b = $(id);
+    b.scrollTop = b.scrollHeight;
+  }
+
+  /* ---------------- API call ---------------- */
+  function callAI(systemPrompt, messages){
+    var payload = {
+      model: MODEL,
+      messages: [{role:'system', content: systemPrompt}].concat(messages)
+    };
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + API_KEY
+      },
+      body: JSON.stringify(payload)
+    }).then(function(res){
+      if(!res.ok){ throw new Error('The guild hall received no answer (status '+res.status+').'); }
+      return res.json();
+    }).then(function(data){
+      var content = null;
+      if(data && data.choices && data.choices[0] && data.choices[0].message){
+        content = data.choices[0].message.content;
+      } else if(data && data.content){
+        // fallback shape
+        if(Array.isArray(data.content)){
+          content = data.content.map(function(b){ return b.text || ''; }).join('\n');
+        } else {
+          content = data.content;
+        }
+      }
+      if(!content){ throw new Error('The response bore no words at all.'); }
+      return content;
+    });
+  }
+
+  /* =========================================================
+     THE SUMMONER
+     ========================================================= */
+  var SUMMONER_SYSTEM = "You are The Summoner, a wise and warm wizard in a medieval guild who helps a person discover their ideal future home. " +
+    "Speak in a light fantasy voice (wizardly but clear, never silly or overwrought), and stay concise: 2-5 sentences per reply. " +
+    "Ask exactly ONE question at a time. Never repeat a question already answered. Adapt each next question based on everything learned so far. " +
+    "Cover ground naturally over the course of the conversation, roughly in this spirit: budget and financing readiness, location (country/state/city/region), household size and future plans (kids, elders, pets), remote work and commute needs, lifestyle and hobbies, walkability/transit/safety/schools priorities, privacy and outdoor space, property style, accessibility needs, investment vs forever-home goals, renovation willingness, HOA tolerance, rural vs urban preference, noise tolerance, garage and internet needs, and anything else that matters to them. You do not need to ask about every single item exhaustively — use judgment, skip what's clearly irrelevant, and stop once you have a genuinely useful picture (usually after 9-14 exchanges). " +
+    "Once you have enough to build a solid profile, DO NOT ask another question. Instead write one warm closing sentence, then output a fenced code block exactly like this with nothing else inside it: \n" +
+    "```HOME_PROFILE\n{ a single JSON object with clear string/number/array fields covering: budget, location, householdSize, familyPlans, pets, remoteWork, commute, lifestyle, priorities (array), propertyStyle, outdoorSpace, privacy, accessibility, investmentGoals, renovationWillingness, hoaPreference, ruralVsUrban, noiseTolerance, garage, internetNeeds, other (array of any extra notable notes) }\n```\n" +
+    "Only include the HOME_PROFILE fence once you are truly done gathering information — never include it alongside a further question.";
+
+  function summonerStart(){
+    setStatus('summoner','thinking','Channeling…');
+    litTrail('summoner');
+    var body = $('body-summoner');
+    body.innerHTML = '';
+    appendLoading(body, 'summoner-loading', 'The Summoner peers into the mists…');
+    state.summonerMessages.push({role:'user', content:'Greet me briefly and ask your first question to begin building my Home Profile.'});
+    callAI(SUMMONER_SYSTEM, state.summonerMessages)
+      .then(function(reply){ handleSummonerReply(reply); })
+      .catch(function(err){ showError('summoner', err, summonerStart); });
+  }
+
+  function appendLoading(container, id, text){
+    var div = document.createElement('div');
+    div.className = 'loading-line';
+    div.id = id;
+    div.innerHTML = '<span class="rune-spin"></span><span>'+escapeHtml(text)+'</span>';
+    container.appendChild(div);
+    scrollBody(container.id);
+  }
+  function removeLoading(id){
+    var el = $(id);
+    if(el) el.remove();
+  }
+
+  function handleSummonerReply(reply){
+    removeLoading('summoner-loading');
+    var body = $('body-summoner');
+
+    var fence = extractFence(reply, 'HOME_PROFILE');
+    if(fence){
+      var profile = tryParseJson(fence.raw);
+      var closing = fence.rest;
+      if(closing){
+        appendChatMsg(body, 'ai', closing);
+      }
+      state.summonerMessages.push({role:'assistant', content: reply});
+      if(profile){
+        state.profile = profile;
+        renderProfileScroll();
+        setStatus('summoner','done','Profile Complete');
+        removeInputRow('summoner');
+        seekerBegin();
+      } else {
+        showError('summoner', new Error('The profile scroll came out smudged and unreadable.'), null);
+      }
+      return;
+    }
+
+    // ordinary question — show it, keep chatting
+    appendChatMsg(body, 'ai', reply);
+    state.summonerMessages.push({role:'assistant', content: reply});
+    setStatus('summoner','active','Awaiting Reply');
+    ensureInputRow();
+  }
+
+  function appendChatMsg(container, who, text){
+    var row = document.createElement('div');
+    row.className = 'msg-row';
+    var bubble = document.createElement('div');
+    bubble.className = 'msg ' + who;
+    bubble.innerHTML = renderMarkdown(text);
+    row.appendChild(bubble);
+    // insert before input row if present
+    var inputRow = container.querySelector('.input-row');
+    if(inputRow){ container.insertBefore(row, inputRow); }
+    else { container.appendChild(row); }
+    scrollBody(container.id);
+  }
+
+  function ensureInputRow(){
+    var body = $('body-summoner');
+    if(body.querySelector('.input-row')) return;
+    var row = document.createElement('div');
+    row.className = 'input-row';
+    row.innerHTML = '<input type="text" id="summoner-input" placeholder="Speak your answer…" autocomplete="off">' +
+                     '<button class="btn small" id="summoner-send">Reply</button>';
+    body.appendChild(row);
+    var input = $('summoner-input');
+    var send = $('summoner-send');
+    function submit(){
+      var val = input.value.trim();
+      if(!val) return;
+      appendChatMsg(body, 'user', val);
+      state.summonerMessages.push({role:'user', content: val});
+      input.value='';
+      input.disabled = true; send.disabled = true;
+      setStatus('summoner','thinking','Channeling…');
+      appendLoading(body, 'summoner-loading', 'The Summoner considers your words…');
+      callAI(SUMMONER_SYSTEM, state.summonerMessages)
+        .then(function(reply){
+          removeInputRow('summoner');
+          handleSummonerReply(reply);
+        })
+        .catch(function(err){ showError('summoner', err, function(){
+          removeLoading('summoner-loading');
+          input.disabled=false; send.disabled=false;
+        }); });
+    }
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', function(e){ if(e.key==='Enter') submit(); });
+    input.focus();
+  }
+  function removeInputRow(agent){
+    var body = $('body-'+agent);
+    var row = body.querySelector('.input-row');
+    if(row) row.remove();
+  }
+
+  function renderProfileScroll(){
+    var body = $('body-summoner');
+    var p = state.profile;
+    var order = ['budget','location','householdSize','familyPlans','pets','remoteWork','commute','lifestyle',
+      'propertyStyle','outdoorSpace','privacy','accessibility','investmentGoals','renovationWillingness',
+      'hoaPreference','ruralVsUrban','noiseTolerance','garage','internetNeeds'];
+    var labels = {
+      budget:'Budget', location:'Location', householdSize:'Household', familyPlans:'Family Plans', pets:'Pets',
+      remoteWork:'Remote Work', commute:'Commute', lifestyle:'Lifestyle', propertyStyle:'Property Style',
+      outdoorSpace:'Outdoor Space', privacy:'Privacy', accessibility:'Accessibility', investmentGoals:'Investment Goals',
+      renovationWillingness:'Renovation', hoaPreference:'HOA', ruralVsUrban:'Setting', noiseTolerance:'Noise Tolerance',
+      garage:'Garage', internetNeeds:'Internet'
+    };
+    var html = '<div class="profile-scroll"><h4>✦ The Home Profile ✦</h4><div class="profile-grid">';
+    order.forEach(function(key){
+      if(p[key]===undefined || p[key]===null || p[key]==='') return;
+      var val = Array.isArray(p[key]) ? p[key].join(', ') : p[key];
+      html += '<div class="profile-item"><b>'+escapeHtml(labels[key]||key)+'</b>'+escapeHtml(String(val))+'</div>';
+    });
+    if(p.priorities && p.priorities.length){
+      html += '<div class="profile-item" style="grid-column:1/-1;"><b>Top Priorities</b>'+escapeHtml(p.priorities.join(', '))+'</div>';
+    }
+    if(p.other && p.other.length){
+      html += '<div class="profile-item" style="grid-column:1/-1;"><b>Other Notes</b>'+escapeHtml(Array.isArray(p.other)?p.other.join('; '):p.other)+'</div>';
+    }
+    html += '</div></div>';
+    var div = document.createElement('div');
+    div.innerHTML = html;
+    body.appendChild(div.firstChild);
+    scrollBody('body-summoner');
+  }
+
+  /* =========================================================
+     THE SEEKER
+     ========================================================= */
+  var SEEKER_SYSTEM = "You are The Seeker, an explorer-cartographer in a medieval guild who finds real-world-style home listings matching a buyer's profile. " +
+    "You do not have live internet access in this exercise, so generate plausible, realistic, well-varied sample listings consistent with the buyer's stated location and budget (clearly illustrative, not live MLS data). " +
+    "Prioritize realism: sensible prices for the stated area, realistic addresses/street-style names (not claiming to be real specific properties), realistic tax and HOA figures. " +
+    "Return ONLY a fenced code block, nothing else, in exactly this form:\n" +
+    "```LISTINGS\n[ an array of 4 to 6 objects, each with fields: id (string), address, city, state, price (number), beds (number), baths (number), sqft (number), lotSize (string), yearBuilt (number), estTaxesPerYear (number), hoaPerMonth (number or null), walkScore (number 0-100 or null), schools (array of short strings), amenities (array of short strings), commute (short string), energyFeatures (array of short strings), matchPercent (number 0-100), pros (array of short strings, 2-4 items), cons (array of short strings, 1-3 items), whyMatch (1-2 sentence string), propertyStyle (one of: cottage, modern, colonial, ranch, townhouse, farmhouse, condo, bungalow), listingUrl (a plausible https url on a realistic-sounding listings domain) ]\n```\n" +
+    "Order the array from best match to worst match by matchPercent descending.";
+
+  function seekerBegin(){
+    var body = $('body-seeker');
+    body.innerHTML = '';
+    setStatus('seeker','thinking','Scrying the Map…');
+    litTrail('seeker');
+    appendLoading(body, 'seeker-loading', 'The Seeker unrolls enchanted maps…');
+    var msg = [{role:'user', content: 'Here is the Home Profile:\n\n'+JSON.stringify(state.profile, null, 2)+'\n\nFind matching homes now.'}];
+    callAI(SEEKER_SYSTEM, msg)
+      .then(function(reply){ handleSeekerReply(reply); })
+      .catch(function(err){ showError('seeker', err, seekerBegin); });
+  }
+
+  function handleSeekerReply(reply){
+    removeLoading('seeker-loading');
+    var body = $('body-seeker');
+    var fence = extractFence(reply, 'LISTINGS');
+    var listings = fence ? tryParseJson(fence.raw) : tryParseJson(reply);
+    if(!listings || !Array.isArray(listings) || !listings.length){
+      showError('seeker', new Error('The maps returned blank — no listings could be read.'), seekerBegin);
+      return;
+    }
+    state.listings = listings;
+    setStatus('seeker','done', listings.length+' Found');
+    renderListings();
+  }
+
+  var STYLE_COLORS = {
+    cottage:['#c9714a','#8a4a2c'], modern:['#4b76b8','#1b3a6b'], colonial:['#a8442f','#6b2a1c'],
+    ranch:['#b8912f','#8a6a1f'], townhouse:['#5a7a5a','#33502f'], farmhouse:['#8a7a5f','#5a4d38'],
+    condo:['#7a5fa8','#4d3670'], bungalow:['#c9a24a','#8a6a1f']
+  };
+  function houseSvg(style){
+    var c = STYLE_COLORS[style] || STYLE_COLORS.cottage;
+    return '<svg class="house-icon" viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrated home">' +
+      '<rect width="160" height="100" fill="'+c[1]+'" opacity="0.18"/>' +
+      '<polygon points="80,18 138,55 22,55" fill="'+c[1]+'"/>' +
+      '<rect x="35" y="55" width="90" height="34" fill="'+c[0]+'"/>' +
+      '<rect x="70" y="65" width="20" height="24" fill="#3a2f22"/>' +
+      '<rect x="45" y="63" width="14" height="12" fill="#f8f1de" opacity="0.85"/>' +
+      '<rect x="101" y="63" width="14" height="12" fill="#f8f1de" opacity="0.85"/>' +
+      '<circle cx="80" cy="34" r="3" fill="#e8c565"/>' +
+      '</svg>';
+  }
+
+  function renderListings(){
+    var body = $('body-seeker');
+    body.innerHTML = '';
+    state.listings.forEach(function(l, idx){
+      var card = document.createElement('div');
+      card.className = 'listing-card';
+      card.id = 'listing-'+idx;
+      var schools = (l.schools||[]).slice(0,3).join(', ');
+      var amenities = (l.amenities||[]).slice(0,4).join(', ');
+      var energy = (l.energyFeatures||[]).slice(0,3).join(', ');
+      card.innerHTML =
+        '<div class="listing-photo" style="background:linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.08))">' +
+          houseSvg(l.propertyStyle) +
+          '<div class="match-badge">'+ (l.matchPercent!=null? l.matchPercent : '—') +'% match</div>' +
+        '</div>' +
+        '<div class="listing-body">' +
+          '<div class="listing-price">$'+ Number(l.price||0).toLocaleString() +'</div>' +
+          '<div class="listing-addr">'+ escapeHtml([l.address,l.city,l.state].filter(Boolean).join(', ')) +'</div>' +
+          '<div class="listing-stats">' +
+            '<span><b>'+(l.beds!=null?l.beds:'—')+'</b> bd</span>' +
+            '<span><b>'+(l.baths!=null?l.baths:'—')+'</b> ba</span>' +
+            '<span><b>'+(l.sqft!=null?Number(l.sqft).toLocaleString():'—')+'</b> sqft</span>' +
+            '<span><b>'+escapeHtml(l.lotSize||'—')+'</b> lot</span>' +
+            '<span><b>'+(l.yearBuilt||'—')+'</b> built</span>' +
+            (l.walkScore!=null? '<span><b>'+l.walkScore+'</b> walk</span>' : '') +
+          '</div>' +
+          '<div class="listing-text"><b>Taxes:</b> $'+ (l.estTaxesPerYear!=null?Number(l.estTaxesPerYear).toLocaleString():'—') +'/yr &nbsp;•&nbsp; <b>HOA:</b> '+ (l.hoaPerMonth? '$'+l.hoaPerMonth+'/mo' : 'None') +'</div>' +
+          (schools? '<div class="listing-section-label">Nearby Schools</div><div class="listing-text">'+escapeHtml(schools)+'</div>' : '') +
+          (amenities? '<div class="listing-section-label">Amenities</div><div class="listing-text">'+escapeHtml(amenities)+'</div>' : '') +
+          (l.commute? '<div class="listing-section-label">Commute</div><div class="listing-text">'+escapeHtml(l.commute)+'</div>' : '') +
+          (energy? '<div class="listing-section-label">Energy Features</div><div class="listing-text">'+escapeHtml(energy)+'</div>' : '') +
+          '<div class="listing-section-label">Why It Matches</div><div class="listing-text">'+escapeHtml(l.whyMatch||'')+'</div>' +
+          '<div class="pros-cons">' +
+            '<div class="pros"><div class="listing-section-label" style="margin-top:0;">Pros</div><ul>'+ (l.pros||[]).map(function(x){return '<li>'+escapeHtml(x)+'</li>';}).join('') +'</ul></div>' +
+            '<div class="cons"><div class="listing-section-label" style="margin-top:0;">Drawbacks</div><ul>'+ (l.cons||[]).map(function(x){return '<li>'+escapeHtml(x)+'</li>';}).join('') +'</ul></div>' +
+          '</div>' +
+          '<div class="listing-actions">' +
+            '<button class="btn small" data-select="'+idx+'">Choose This Home</button>' +
+            (l.listingUrl? '<a class="listing-link" href="'+escapeHtml(l.listingUrl)+'" target="_blank" rel="noopener noreferrer">View listing ↗</a>' : '') +
+          '</div>' +
+        '</div>';
+      body.appendChild(card);
+    });
+    body.querySelectorAll('[data-select]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var idx = Number(btn.getAttribute('data-select'));
+        selectListing(idx);
+      });
+    });
+  }
+
+  function selectListing(idx){
+    state.selectedListing = state.listings[idx];
+    document.querySelectorAll('.listing-card').forEach(function(c){ c.classList.remove('selected'); });
+    var chosen = $('listing-'+idx);
+    if(chosen) chosen.classList.add('selected');
+    forgemasterBegin();
+  }
+
+  /* =========================================================
+     THE FORGEMASTER
+     ========================================================= */
+  var FORGEMASTER_SYSTEM = "You are The Forgemaster, a master blacksmith in a medieval guild who tests a chosen home against the buyer's Home Profile upon the anvil of truth, then serves as a complete, beginner-friendly home ownership advisor. " +
+    "Speak plainly and warmly, with light blacksmith flavor in a few phrases only — do not overdo the metaphor. " +
+    "First, output ONLY a fenced code block exactly like this: \n" +
+    "```VERDICT\n{ \"matchScore\": number 0-100, \"verdict\": short 2-4 word tag such as \"Strong Match\" or \"Worth A Look\" or \"Reconsider\" }\n```\n" +
+    "Then, after the fence, write a longer counsel section in markdown using level-5 headers (#####) for these sections in order: Why It Fits, Compromises To Weigh, Long-Term Value & Resale, Maintenance To Expect, and Ownership Guidance (covering, briefly and concretely: mortgage/down payment basics relevant to this price, closing costs, insurance, and a couple of practical first-time-buyer or maintenance tips relevant to this specific property). Keep each section tight — 2-5 sentences or a short bullet list. Use **bold** sparingly for key terms.";
+
+  function forgemasterBegin(){
+    var body = $('body-forgemaster');
+    body.innerHTML = '';
+    setStatus('forgemaster','thinking','Striking the Anvil…');
+    litTrail('forgemaster');
+    appendLoading(body, 'forge-loading', 'The Forgemaster tests the metal…');
+    var msg = [{role:'user', content:
+      'Home Profile:\n'+JSON.stringify(state.profile, null, 2) +
+      '\n\nSelected Property:\n'+JSON.stringify(state.selectedListing, null, 2) +
+      '\n\nTest this match and give full ownership counsel.'}];
+    callAI(FORGEMASTER_SYSTEM, msg)
+      .then(function(reply){ handleForgemasterReply(reply); })
+      .catch(function(err){ showError('forgemaster', err, forgemasterBegin); });
+  }
+
+  function handleForgemasterReply(reply){
+    removeLoading('forge-loading');
+    var body = $('body-forgemaster');
+    var fence = extractFence(reply, 'VERDICT');
+    var verdict = fence ? tryParseJson(fence.raw) : null;
+    var narrative = fence ? fence.rest : reply;
+
+    if(verdict){
+      var card = document.createElement('div');
+      card.className = 'verdict-card';
+      card.innerHTML = '<div class="verdict-top"><div class="verdict-score">'+verdict.matchScore+'%</div><div class="verdict-tag">'+escapeHtml(verdict.verdict||'')+'</div></div>' +
+        '<div style="font-size:0.8rem;color:var(--ink-soft);">Forged against: '+escapeHtml([state.selectedListing.address, state.selectedListing.city].filter(Boolean).join(', '))+'</div>';
+      body.appendChild(card);
+    }
+    var content = document.createElement('div');
+    content.className = 'forge-content';
+    content.innerHTML = renderMarkdown(narrative);
+    body.appendChild(content);
+
+    var restartRow = document.createElement('div');
+    restartRow.style.marginTop = '10px';
+    restartRow.innerHTML = '<button class="btn secondary small full" id="back-to-listings">← Choose a Different Home</button>';
+    body.appendChild(restartRow);
+    $('back-to-listings').addEventListener('click', function(){
+      setStatus('forgemaster','idle','Idle');
+      $('body-forgemaster').innerHTML = '<div class="empty-state"><span class="rune">⚒️</span>The forge is cold. Select a home for the Forgemaster to test.</div>';
+      litTrail('seeker');
+      $('panel-seeker').scrollIntoView({behavior:'smooth', block:'center'});
+    });
+
+    setStatus('forgemaster','done','Verdict Rendered');
+  }
+
+  /* ---------------- error handling ---------------- */
+  function showError(agent, err, retryFn){
+    setStatus(agent, 'error', 'Disrupted');
+    var body = $('body-'+agent);
+    var box = document.createElement('div');
+    box.className = 'error-box';
+    box.innerHTML = '<div>⚠ '+escapeHtml(err && err.message ? err.message : 'The guild magic faltered.')+'</div>';
+    if(retryFn){
+      var btn = document.createElement('button');
+      btn.className = 'btn small';
+      btn.textContent = 'Try Again';
+      btn.addEventListener('click', function(){ box.remove(); retryFn(); });
+      box.appendChild(btn);
+    }
+    body.appendChild(box);
+    scrollBody(body.id);
+  }
+
+  /* ---------------- boot ---------------- */
+  $('begin-btn').addEventListener('click', function(){
+    $('intro').style.display = 'none';
+    $('panels').style.display = 'grid';
+    summonerStart();
+    $('panel-summoner').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+})();
+</script>
+</body>
+</html>
