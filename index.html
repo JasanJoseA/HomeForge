@@ -280,7 +280,19 @@ body{
 .listing-actions{ display:flex; gap:8px; margin-top:10px;}
 .listing-link{ font-size:0.75rem; color: var(--royal-500); text-decoration:none; align-self:center;}
 .listing-link:hover{ text-decoration:underline; }
-.listing-card.selected{ outline:3px solid var(--gold-500); }
+.listing-card.selected{ outline:3px solid var(--gold-500); box-shadow: 0 0 0 4px rgba(184,145,47,0.18), 0 10px 22px rgba(0,0,0,0.4); }
+.listing-card{ cursor:pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.listing-card:hover{ transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0,0,0,0.4); border-color: var(--gold-500); }
+.listing-card:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+.selected-flag{
+  display:none; align-items:center; gap:6px; font-family:'Cinzel', serif; font-size:0.7rem; text-transform:uppercase;
+  letter-spacing:0.06em; color: var(--royal-700); background: var(--gold-300); border-radius:20px; padding:3px 10px;
+  margin-bottom:8px; width:fit-content;
+}
+.listing-card.selected .selected-flag{ display:flex; }
+.compare-hint{
+  font-size:0.72rem; color:#8a8378; text-align:center; margin: -4px 2px 6px; font-family:'Cinzel', serif; letter-spacing:0.03em;
+}
 
 /* house icon (procedural illustration) */
 .house-icon{ width:100%; height:100%; }
@@ -389,7 +401,7 @@ body{
         <div class="status-badge idle" id="status-seeker">Idle</div>
       </div>
       <div class="panel-body" id="body-seeker">
-        <div class="empty-state"><span class="rune">🗺️</span>The map is still rolled. Complete your Home Profile to begin the search.</div>
+        <div class="empty-state"><span class="rune">🗺️</span>The map is still rolled. Complete your Home Profile to begin the search — once homes appear, click any of them to send it to the Forgemaster.</div>
       </div>
     </section>
 
@@ -763,10 +775,19 @@ body{
   function renderListings(){
     var body = $('body-seeker');
     body.innerHTML = '';
+    var hint = document.createElement('div');
+    hint.className = 'compare-hint';
+    hint.textContent = '✦ Click any home to send it to the Forgemaster ✦';
+    body.appendChild(hint);
     state.listings.forEach(function(l, idx){
       var card = document.createElement('div');
       card.className = 'listing-card';
       card.id = 'listing-'+idx;
+      card.setAttribute('data-idx', idx);
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-pressed', 'false');
+      card.setAttribute('aria-label', 'Choose ' + [l.address, l.city].filter(Boolean).join(', ') + ' for the Forgemaster to test');
       var schools = (l.schools||[]).slice(0,3).join(', ');
       var amenities = (l.amenities||[]).slice(0,4).join(', ');
       var energy = (l.energyFeatures||[]).slice(0,3).join(', ');
@@ -776,6 +797,7 @@ body{
           '<div class="match-badge">'+ (l.matchPercent!=null? l.matchPercent : '—') +'% match</div>' +
         '</div>' +
         '<div class="listing-body">' +
+          '<div class="selected-flag">⚒ Sent to the Forgemaster</div>' +
           '<div class="listing-price">$'+ Number(l.price||0).toLocaleString() +'</div>' +
           '<div class="listing-addr">'+ escapeHtml([l.address,l.city,l.state].filter(Boolean).join(', ')) +'</div>' +
           '<div class="listing-stats">' +
@@ -798,35 +820,54 @@ body{
           '</div>' +
           '<div class="listing-actions">' +
             '<button class="btn small" data-select="'+idx+'">Choose This Home</button>' +
-            (l.listingUrl? '<a class="listing-link" href="'+escapeHtml(l.listingUrl)+'" target="_blank" rel="noopener noreferrer">View listing ↗</a>' : '') +
+            (l.listingUrl? '<a class="listing-link" data-noselect href="'+escapeHtml(l.listingUrl)+'" target="_blank" rel="noopener noreferrer">View listing ↗</a>' : '') +
           '</div>' +
         '</div>';
       body.appendChild(card);
     });
-    body.querySelectorAll('[data-select]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var idx = Number(btn.getAttribute('data-select'));
-        selectListing(idx);
+    // clicking anywhere on the card (or pressing Enter/Space) selects it, except the outbound listing link
+    body.querySelectorAll('.listing-card').forEach(function(card){
+      card.addEventListener('click', function(e){
+        if(e.target.closest('[data-noselect]')) return;
+        selectListing(Number(card.getAttribute('data-idx')));
+      });
+      card.addEventListener('keydown', function(e){
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          selectListing(Number(card.getAttribute('data-idx')));
+        }
       });
     });
   }
 
   function selectListing(idx){
     state.selectedListing = state.listings[idx];
-    document.querySelectorAll('.listing-card').forEach(function(c){ c.classList.remove('selected'); });
+    document.querySelectorAll('.listing-card').forEach(function(c){
+      c.classList.remove('selected');
+      c.setAttribute('aria-pressed', 'false');
+    });
     var chosen = $('listing-'+idx);
-    if(chosen) chosen.classList.add('selected');
+    if(chosen){ chosen.classList.add('selected'); chosen.setAttribute('aria-pressed', 'true'); }
     forgemasterBegin();
+    $('panel-forgemaster').scrollIntoView({behavior:'smooth', block:'center'});
   }
 
   /* =========================================================
      THE FORGEMASTER
      ========================================================= */
   var FORGEMASTER_SYSTEM = "You are The Forgemaster, a master blacksmith in a medieval guild who tests a chosen home against the buyer's Home Profile upon the anvil of truth, then serves as a complete, beginner-friendly home ownership advisor. " +
-    "Speak plainly and warmly, with light blacksmith flavor in a few phrases only — do not overdo the metaphor. " +
+    "Speak plainly and warmly, with light blacksmith flavor in a few phrases only — do not overdo the metaphor. Be concretely useful, not just reassuring: if something is genuinely a poor fit for this buyer, say so plainly. " +
     "First, output ONLY a fenced code block exactly like this: \n" +
     "```VERDICT\n{ \"matchScore\": number 0-100, \"verdict\": short 2-4 word tag such as \"Strong Match\" or \"Worth A Look\" or \"Reconsider\" }\n```\n" +
-    "Then, after the fence, write a longer counsel section in markdown using level-5 headers (#####) for these sections in order: Why It Fits, Compromises To Weigh, Long-Term Value & Resale, Maintenance To Expect, and Ownership Guidance (covering, briefly and concretely: mortgage/down payment basics relevant to this price, closing costs, insurance, and a couple of practical first-time-buyer or maintenance tips relevant to this specific property). Keep each section tight — 2-5 sentences or a short bullet list. Use **bold** sparingly for key terms.";
+    "Then, after the fence, write a longer counsel section in markdown using level-5 headers (#####) for these sections, in this order:\n" +
+    "1. Why It Fits — how the home lines up against the Home Profile specifically.\n" +
+    "2. Compromises To Weigh — genuine tradeoffs versus the stated priorities.\n" +
+    "3. Life Here — a grounded picture of day-to-day living for this exact household (commute reality, neighborhood feel, how the space suits their lifestyle/hobbies/pets/family plans) so they can judge whether they'd actually be happy there, not just whether the numbers work.\n" +
+    "4. Hidden Fees & Gotchas — the costs and catches a first-time buyer often misses: property tax reassessment risk, HOA special assessments, PMI if the down payment is under 20%, transfer taxes, title insurance, home inspection and appraisal fees, escrow/prepaid costs, utility hookup or septic/well quirks, flood/wildfire insurance zones, deferred maintenance implied by the home's age or systems, and anything specific to this listing. Be concrete with rough dollar ranges or percentages where reasonable, and flag if data is an estimate.\n" +
+    "5. Long-Term Value & Resale — appreciation outlook and resale factors for this area/style.\n" +
+    "6. Maintenance To Expect — a realistic yearly upkeep picture for a home of this age/style.\n" +
+    "7. Ownership Guidance — mortgage/down payment basics relevant to this price, closing costs, insurance, and 1-2 practical first-time-buyer tips relevant to this specific property.\n" +
+    "Keep each section tight — 2-5 sentences or a short bullet list. Use **bold** sparingly for key terms and dollar figures.";
 
   function forgemasterBegin(){
     var body = $('body-forgemaster');
