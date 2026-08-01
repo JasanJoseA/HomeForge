@@ -575,7 +575,8 @@ body{
     "Cover ground naturally over the course of the conversation, roughly in this spirit: budget and financing readiness, location (country/state/city/region), household size and future plans (kids, elders, pets), remote work and commute needs, lifestyle and hobbies, walkability/transit/safety/schools priorities, privacy and outdoor space, property style, accessibility needs, investment vs forever-home goals, renovation willingness, HOA tolerance, rural vs urban preference, noise tolerance, garage and internet needs, and anything else that matters to them. You do not need to ask about every single item exhaustively — use judgment, skip what's clearly irrelevant, and stop once you have a genuinely useful picture (usually after 9-14 exchanges). " +
     "Once you have enough to build a solid profile, DO NOT ask another question. Instead write one warm closing sentence, then output a fenced code block exactly like this with nothing else inside it: \n" +
     "```HOME_PROFILE\n{ a single JSON object with clear string/number/array fields covering: budget, location, householdSize, familyPlans, pets, remoteWork, commute, lifestyle, priorities (array), propertyStyle, outdoorSpace, privacy, accessibility, investmentGoals, renovationWillingness, hoaPreference, ruralVsUrban, noiseTolerance, garage, internetNeeds, other (array of any extra notable notes) }\n```\n" +
-    "Only include the HOME_PROFILE fence once you are truly done gathering information — never include it alongside a further question.";
+    "Only include the HOME_PROFILE fence once you are truly done gathering information — never include it alongside a further question. " +
+    "AMENDMENTS: sometimes you will have already delivered a HOME_PROFILE earlier in the conversation, and the person then asks to change, add, or remove something. Treat this as an amendment: ask any clarifying follow-up questions you genuinely need, one at a time as before, then — once clear — write one short warm sentence confirming the change and output an updated fenced code block in the exact same ```HOME_PROFILE``` format. The updated JSON object must be the COMPLETE profile with every field (unchanged fields carried over as-is, changed fields updated), never a partial diff.";
 
   function summonerStart(){
     setStatus('summoner','thinking','Channeling…');
@@ -615,11 +616,18 @@ body{
       }
       state.summonerMessages.push({role:'assistant', content: reply});
       if(profile){
+        var isAmendment = !!state.profile;
         state.profile = profile;
         renderProfileScroll();
-        setStatus('summoner','done','Profile Complete');
+        setStatus('summoner','done', isAmendment ? 'Profile Updated' : 'Profile Complete');
         removeInputRow('summoner');
-        seekerBegin();
+        if(isAmendment){
+          appendChatMsg(body, 'ai', 'Your Home Profile has been updated — sending the new details back to the Seeker and clearing the Forgemaster\'s old verdict.');
+          scrollBody('body-summoner');
+          resetDownstreamForAmendedProfile();
+        } else {
+          seekerBegin();
+        }
       } else {
         showError('summoner', new Error('The profile scroll came out smudged and unreadable.'), null);
       }
@@ -688,6 +696,12 @@ body{
 
   function renderProfileScroll(){
     var body = $('body-summoner');
+    // clear any previous scroll/edit control so amendments replace rather than duplicate
+    var oldScroll = body.querySelector('.profile-scroll');
+    if(oldScroll) oldScroll.remove();
+    var oldEditRow = body.querySelector('.edit-profile-row');
+    if(oldEditRow) oldEditRow.remove();
+
     var p = state.profile;
     var order = ['budget','location','householdSize','familyPlans','pets','remoteWork','commute','lifestyle',
       'propertyStyle','outdoorSpace','privacy','accessibility','investmentGoals','renovationWillingness',
@@ -715,7 +729,27 @@ body{
     var div = document.createElement('div');
     div.innerHTML = html;
     body.appendChild(div.firstChild);
+
+    var editRow = document.createElement('div');
+    editRow.className = 'edit-profile-row';
+    editRow.style.marginTop = '10px';
+    editRow.innerHTML = '<button class="btn secondary small full" id="summoner-edit-btn">✎ Request Changes to This Profile</button>';
+    body.appendChild(editRow);
+    $('summoner-edit-btn').addEventListener('click', function(){
+      editRow.remove();
+      setStatus('summoner','active','Amending…');
+      ensureInputRow();
+    });
+
     scrollBody('body-summoner');
+  }
+
+  function resetDownstreamForAmendedProfile(){
+    state.selectedListing = null;
+    state.listings = [];
+    setStatus('forgemaster','idle','Idle');
+    $('body-forgemaster').innerHTML = '<div class="empty-state"><span class="rune">⚒️</span>The forge has cooled — the Home Profile changed. Choose a home from the refreshed map to test again.</div>';
+    seekerBegin();
   }
 
   /* =========================================================
