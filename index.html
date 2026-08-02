@@ -467,6 +467,10 @@ body{
   var API_KEY = "sk-vibe-summer-2026";
   var MODEL = "class-chat-model";
 
+  // Expose a helpful local dev URL for the user
+  var LOCAL_PORT = 8000;
+  var LOCAL_ADDRESS = 'http://localhost:' + LOCAL_PORT + '/';
+
   /* ---------------- state ---------------- */
   var state = {
     summonerMessages: [], // {role, content} sent to API
@@ -798,6 +802,13 @@ body{
     var body = $('body-seeker');
     body.innerHTML = '';
     setStatus('seeker','thinking','Scrying the Map…');
+    // simple UI hint showing local server link
+    var hint = document.createElement('div');
+    hint.style.marginTop = '12px';
+    hint.style.fontSize = '0.82rem';
+    hint.style.color = '#bfb7a9';
+    hint.innerHTML = 'To run this page locally, serve the folder and open: <a href="' + LOCAL_ADDRESS + '" style="color:var(--gold-300);">' + LOCAL_ADDRESS + '</a>';
+    body.appendChild(hint);
     litTrail('seeker');
     appendLoading(body, 'seeker-loading', 'The Seeker unrolls enchanted maps…');
     var msg = [{role:'user', content: 'Here is the Home Profile:\n\n'+JSON.stringify(state.profile, null, 2)+'\n\nFind matching homes now.'}];
