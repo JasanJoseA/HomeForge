@@ -256,7 +256,28 @@ body{
 .listing-photo{
   height:120px; position:relative;
   display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.08));
+  overflow:hidden;
 }
+.listing-real-photo{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+}
+.photo-credit{
+  position:absolute; left:6px; bottom:5px; font-family:'IBM Plex Mono', monospace; font-size:0.6rem;
+  color:#fff; background:rgba(20,17,14,0.55); padding:2px 6px; border-radius:3px; letter-spacing:0.01em;
+}
+.rental-badge{
+  position:absolute; top:8px; left:8px; background: var(--royal-700); color: var(--parchment-light);
+  font-family:'Cinzel', serif; font-size:0.62rem; text-transform:uppercase; letter-spacing:0.05em;
+  padding:4px 9px; border-radius:20px; border:1px solid var(--royal-400);
+}
+.per-mo{ font-size:0.62rem; color: var(--ink-soft); font-family:'IBM Plex Mono', monospace; margin-left:3px; }
+.match-breakdown{ display:flex; flex-direction:column; gap:3px; margin:8px 0 10px; }
+.match-bar-row{ display:grid; grid-template-columns:56px 1fr 34px; align-items:center; gap:6px; }
+.match-bar-label{ font-family:'Cinzel', serif; font-size:0.62rem; text-transform:uppercase; letter-spacing:0.04em; color: var(--ink-soft); }
+.match-bar-track{ height:6px; border-radius:4px; background: var(--parchment-dark); overflow:hidden; }
+.match-bar-fill{ height:100%; background: linear-gradient(90deg, var(--gold-500), var(--royal-500)); border-radius:4px; }
+.match-bar-val{ font-family:'IBM Plex Mono', monospace; font-size:0.65rem; color: var(--ink-soft); text-align:right; }
 .match-badge{
   position:absolute; top:8px; right:8px; background: var(--royal-900); color: var(--gold-300);
   font-family:'IBM Plex Mono', monospace; font-size:0.72rem; font-weight:600; padding:4px 9px; border-radius:20px;
@@ -452,7 +473,8 @@ body{
     profile: null,
     listings: [],
     selectedListing: null,
-    forgemasterVerdict: null
+    forgemasterVerdict: null,
+    forgemasterMessages: []
   };
 
   /* ---------------- helpers ---------------- */
@@ -572,11 +594,12 @@ body{
   var SUMMONER_SYSTEM = "You are The Summoner, a wise and warm wizard in a medieval guild who helps a person discover their ideal future home. " +
     "Speak in a light fantasy voice (wizardly but clear, never silly or overwrought), and stay concise: 2-5 sentences per reply. " +
     "Ask exactly ONE question at a time. Never repeat a question already answered. Adapt each next question based on everything learned so far. " +
-    "Cover ground naturally over the course of the conversation, roughly in this spirit: budget and financing readiness, location (country/state/city/region), household size and future plans (kids, elders, pets), remote work and commute needs, lifestyle and hobbies, walkability/transit/safety/schools priorities, privacy and outdoor space, property style, accessibility needs, investment vs forever-home goals, renovation willingness, HOA tolerance, rural vs urban preference, noise tolerance, garage and internet needs, and anything else that matters to them. You do not need to ask about every single item exhaustively — use judgment, skip what's clearly irrelevant, and stop once you have a genuinely useful picture (usually after 9-14 exchanges). " +
+    "Your very FIRST question, before anything else, must establish whether they are looking to BUY or RENT their next home — phrase it naturally in-character. Let their answer shape everything after (e.g. ask about a monthly rent budget and lease timing if renting, or a purchase budget and financing readiness if buying). " +
+    "Cover ground naturally over the rest of the conversation, roughly in this spirit: budget (purchase price or monthly rent, matching their intent), location (country/state/city/region), household size and future plans (kids, elders, pets), remote work and commute needs, lifestyle and hobbies, walkability/transit/safety/schools priorities, privacy and outdoor space, property style, accessibility needs, investment vs forever-home goals (buyers) or lease flexibility needs (renters), renovation willingness (buyers) or landlord/pet-policy tolerance (renters), HOA tolerance, rural vs urban preference, noise tolerance, garage and internet needs, and anything else that matters to them. You do not need to ask about every single item exhaustively — use judgment, skip what's clearly irrelevant to a renter vs a buyer, and stop once you have a genuinely useful picture (usually after 9-14 exchanges). " +
     "Once you have enough to build a solid profile, DO NOT ask another question. Instead write one warm closing sentence, then output a fenced code block exactly like this with nothing else inside it: \n" +
-    "```HOME_PROFILE\n{ a single JSON object with clear string/number/array fields covering: budget, location, householdSize, familyPlans, pets, remoteWork, commute, lifestyle, priorities (array), propertyStyle, outdoorSpace, privacy, accessibility, investmentGoals, renovationWillingness, hoaPreference, ruralVsUrban, noiseTolerance, garage, internetNeeds, other (array of any extra notable notes) }\n```\n" +
+    "```HOME_PROFILE\n{ a single JSON object with clear string/number/array fields covering: intent (exactly \"buy\" or \"rent\"), budget, location, householdSize, familyPlans, pets, remoteWork, commute, lifestyle, priorities (array), propertyStyle, outdoorSpace, privacy, accessibility, investmentGoals, renovationWillingness, hoaPreference, ruralVsUrban, noiseTolerance, garage, internetNeeds, other (array of any extra notable notes) }\n```\n" +
     "Only include the HOME_PROFILE fence once you are truly done gathering information — never include it alongside a further question. " +
-    "AMENDMENTS: sometimes you will have already delivered a HOME_PROFILE earlier in the conversation, and the person then asks to change, add, or remove something. Treat this as an amendment: ask any clarifying follow-up questions you genuinely need, one at a time as before, then — once clear — write one short warm sentence confirming the change and output an updated fenced code block in the exact same ```HOME_PROFILE``` format. The updated JSON object must be the COMPLETE profile with every field (unchanged fields carried over as-is, changed fields updated), never a partial diff.";
+    "AMENDMENTS: sometimes you will have already delivered a HOME_PROFILE earlier in the conversation, and the person then asks to change, add, or remove something — including switching between buying and renting. Treat this as an amendment: ask any clarifying follow-up questions you genuinely need, one at a time as before, then — once clear — write one short warm sentence confirming the change and output an updated fenced code block in the exact same ```HOME_PROFILE``` format. The updated JSON object must be the COMPLETE profile with every field (unchanged fields carried over as-is, changed fields updated), never a partial diff.";
 
   function summonerStart(){
     setStatus('summoner','thinking','Channeling…');
@@ -703,11 +726,11 @@ body{
     if(oldEditRow) oldEditRow.remove();
 
     var p = state.profile;
-    var order = ['budget','location','householdSize','familyPlans','pets','remoteWork','commute','lifestyle',
+    var order = ['intent','budget','location','householdSize','familyPlans','pets','remoteWork','commute','lifestyle',
       'propertyStyle','outdoorSpace','privacy','accessibility','investmentGoals','renovationWillingness',
       'hoaPreference','ruralVsUrban','noiseTolerance','garage','internetNeeds'];
     var labels = {
-      budget:'Budget', location:'Location', householdSize:'Household', familyPlans:'Family Plans', pets:'Pets',
+      intent:'Buy or Rent', budget:'Budget', location:'Location', householdSize:'Household', familyPlans:'Family Plans', pets:'Pets',
       remoteWork:'Remote Work', commute:'Commute', lifestyle:'Lifestyle', propertyStyle:'Property Style',
       outdoorSpace:'Outdoor Space', privacy:'Privacy', accessibility:'Accessibility', investmentGoals:'Investment Goals',
       renovationWillingness:'Renovation', hoaPreference:'HOA', ruralVsUrban:'Setting', noiseTolerance:'Noise Tolerance',
@@ -756,10 +779,19 @@ body{
      THE SEEKER
      ========================================================= */
   var SEEKER_SYSTEM = "You are The Seeker, an explorer-cartographer in a medieval guild who finds real-world-style home listings matching a buyer's profile. " +
-    "You do not have live internet access in this exercise, so generate plausible, realistic, well-varied sample listings consistent with the buyer's stated location and budget (clearly illustrative, not live MLS data). " +
-    "Prioritize realism: sensible prices for the stated area, realistic addresses/street-style names (not claiming to be real specific properties), realistic tax and HOA figures. " +
+    "You do not have live internet access in this exercise, so generate plausible, realistic, well-varied sample listings consistent with the buyer's stated location and budget (clearly illustrative, not live MLS or rental-site data). " +
+    "Prioritize realism: sensible prices for the stated area, realistic addresses/street-style names (not claiming to be real specific properties), realistic tax/HOA or rent/deposit figures. " +
+    "Check the Home Profile's `intent` field first: if it is \"rent\", generate RENTAL listings (set listingType to \"rental\" and price to the monthly rent); if it is \"buy\" or unspecified, generate FOR-SALE listings (set listingType to \"sale\" and price to the purchase price). " +
     "Return ONLY a fenced code block, nothing else, in exactly this form:\n" +
-    "```LISTINGS\n[ an array of 4 to 6 objects, each with fields: id (string), address, city, state, price (number), beds (number), baths (number), sqft (number), lotSize (string), yearBuilt (number), estTaxesPerYear (number), hoaPerMonth (number or null), walkScore (number 0-100 or null), schools (array of short strings), amenities (array of short strings), commute (short string), energyFeatures (array of short strings), matchPercent (number 0-100), pros (array of short strings, 2-4 items), cons (array of short strings, 1-3 items), whyMatch (1-2 sentence string), propertyStyle (one of: cottage, modern, colonial, ranch, townhouse, farmhouse, condo, bungalow), listingUrl (a plausible https url on a realistic-sounding listings domain) ]\n```\n" +
+    "```LISTINGS\n[ an array of 4 to 6 objects, each with fields: " +
+    "id (string), address, city, state, listingType (\"sale\" or \"rental\"), price (number — purchase price for sale, monthly rent for rental), beds (number), baths (number), sqft (number), lotSize (string), yearBuilt (number), " +
+    "estTaxesPerYear (number, sale only, else null), hoaPerMonth (number or null, sale only), " +
+    "securityDeposit (number, rental only, else null), leaseTermMonths (number, rental only, else null), petPolicy (short string, rental only, else null), utilitiesIncluded (array of short strings, rental only, else null), " +
+    "walkScore (number 0-100 or null), schools (array of short strings), amenities (array of short strings), commute (short string), energyFeatures (array of short strings), " +
+    "matchPercent (overall number 0-100), matchBreakdown ({ needs: number 0-100 reflecting fit to budget/beds/baths/must-haves, location: number 0-100 reflecting fit to desired area/commute/walkability/schools, perks: number 0-100 reflecting fit to lifestyle extras/amenities/outdoor space/style }), " +
+    "pros (array of short strings, 2-4 items), cons (array of short strings, 1-3 items), whyMatch (1-2 sentence string), propertyStyle (one of: cottage, modern, colonial, ranch, townhouse, farmhouse, condo, bungalow), " +
+    "photoQuery (2-4 plain English keywords for finding a representative stock photo of this style of home exterior, e.g. \"modern house exterior\"), " +
+    "listingUrl (a plausible https url on a realistic-sounding listings domain) ]\n```\n" +
     "Order the array from best match to worst match by matchPercent descending.";
 
   function seekerBegin(){
@@ -806,6 +838,58 @@ body{
       '</svg>';
   }
 
+  /* ---- real photo lookup via Openverse's keyless public CC image search ---- */
+  var photoCache = {};
+  function fetchRepresentativePhoto(query){
+    if(photoCache[query]) return photoCache[query];
+    var url = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(query) + '&page_size=3';
+    var p = fetch(url).then(function(res){
+      if(!res.ok) throw new Error('photo search failed');
+      return res.json();
+    }).then(function(data){
+      var r = data && data.results && data.results.length ? data.results[0] : null;
+      if(!r) return null;
+      return {
+        src: r.thumbnail || r.url,
+        creator: r.creator || 'Unknown',
+        landing: r.foreign_landing_url || r.url
+      };
+    }).catch(function(){ return null; });
+    photoCache[query] = p;
+    return p;
+  }
+
+  function loadCardPhoto(idx, listing){
+    var query = listing.photoQuery || ((listing.propertyStyle||'cottage') + ' house exterior');
+    fetchRepresentativePhoto(query).then(function(photo){
+      var photoBox = document.querySelector('#listing-'+idx+' .listing-photo');
+      if(!photoBox) return; // card may have been re-rendered already
+      if(!photo || !photo.src){ return; } // keep the illustrated SVG fallback as-is
+      var img = document.createElement('img');
+      img.className = 'listing-real-photo';
+      img.alt = 'Representative photo of a ' + (listing.propertyStyle||'') + ' style home';
+      img.loading = 'lazy';
+      img.onerror = function(){ img.remove(); }; // fall back to the SVG already underneath
+      img.onload = function(){
+        var svg = photoBox.querySelector('.house-icon');
+        if(svg) svg.style.display = 'none';
+        var cap = document.createElement('div');
+        cap.className = 'photo-credit';
+        cap.textContent = '📷 ' + photo.creator + ' · Openverse';
+        photoBox.appendChild(cap);
+      };
+      img.src = photo.src;
+      photoBox.insertBefore(img, photoBox.firstChild);
+    });
+  }
+
+  function matchBar(label, value){
+    value = (value==null) ? null : Math.max(0, Math.min(100, Number(value)));
+    return '<div class="match-bar-row"><span class="match-bar-label">'+escapeHtml(label)+'</span>' +
+      '<div class="match-bar-track"><div class="match-bar-fill" style="width:'+(value==null?0:value)+'%"></div></div>' +
+      '<span class="match-bar-val">'+(value==null?'—':value+'%')+'</span></div>';
+  }
+
   function renderListings(){
     var body = $('body-seeker');
     body.innerHTML = '';
@@ -814,6 +898,7 @@ body{
     hint.textContent = '✦ Click any home to send it to the Forgemaster ✦';
     body.appendChild(hint);
     state.listings.forEach(function(l, idx){
+      var isRental = l.listingType === 'rental';
       var card = document.createElement('div');
       card.className = 'listing-card';
       card.id = 'listing-'+idx;
@@ -825,15 +910,21 @@ body{
       var schools = (l.schools||[]).slice(0,3).join(', ');
       var amenities = (l.amenities||[]).slice(0,4).join(', ');
       var energy = (l.energyFeatures||[]).slice(0,3).join(', ');
+      var utilities = (l.utilitiesIncluded||[]).slice(0,4).join(', ');
+      var mb = l.matchBreakdown || {};
       card.innerHTML =
-        '<div class="listing-photo" style="background:linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.08))">' +
+        '<div class="listing-photo">' +
           houseSvg(l.propertyStyle) +
           '<div class="match-badge">'+ (l.matchPercent!=null? l.matchPercent : '—') +'% match</div>' +
+          (isRental? '<div class="rental-badge">For Rent</div>' : '') +
         '</div>' +
         '<div class="listing-body">' +
           '<div class="selected-flag">⚒ Sent to the Forgemaster</div>' +
-          '<div class="listing-price">$'+ Number(l.price||0).toLocaleString() +'</div>' +
+          '<div class="listing-price">$'+ Number(l.price||0).toLocaleString() + (isRental? '<span class="per-mo">/mo</span>' : '') +'</div>' +
           '<div class="listing-addr">'+ escapeHtml([l.address,l.city,l.state].filter(Boolean).join(', ')) +'</div>' +
+          '<div class="match-breakdown">' +
+            matchBar('Needs', mb.needs) + matchBar('Location', mb.location) + matchBar('Perks', mb.perks) +
+          '</div>' +
           '<div class="listing-stats">' +
             '<span><b>'+(l.beds!=null?l.beds:'—')+'</b> bd</span>' +
             '<span><b>'+(l.baths!=null?l.baths:'—')+'</b> ba</span>' +
@@ -842,7 +933,12 @@ body{
             '<span><b>'+(l.yearBuilt||'—')+'</b> built</span>' +
             (l.walkScore!=null? '<span><b>'+l.walkScore+'</b> walk</span>' : '') +
           '</div>' +
-          '<div class="listing-text"><b>Taxes:</b> $'+ (l.estTaxesPerYear!=null?Number(l.estTaxesPerYear).toLocaleString():'—') +'/yr &nbsp;•&nbsp; <b>HOA:</b> '+ (l.hoaPerMonth? '$'+l.hoaPerMonth+'/mo' : 'None') +'</div>' +
+          (isRental?
+            '<div class="listing-text"><b>Deposit:</b> $'+ (l.securityDeposit!=null?Number(l.securityDeposit).toLocaleString():'—') +' &nbsp;•&nbsp; <b>Lease:</b> '+ (l.leaseTermMonths? l.leaseTermMonths+' mo' : '—') +' &nbsp;•&nbsp; <b>Pets:</b> '+ escapeHtml(l.petPolicy||'—') +'</div>' +
+            (utilities? '<div class="listing-section-label">Utilities Included</div><div class="listing-text">'+escapeHtml(utilities)+'</div>' : '')
+          :
+            '<div class="listing-text"><b>Taxes:</b> $'+ (l.estTaxesPerYear!=null?Number(l.estTaxesPerYear).toLocaleString():'—') +'/yr &nbsp;•&nbsp; <b>HOA:</b> '+ (l.hoaPerMonth? '$'+l.hoaPerMonth+'/mo' : 'None') +'</div>'
+          ) +
           (schools? '<div class="listing-section-label">Nearby Schools</div><div class="listing-text">'+escapeHtml(schools)+'</div>' : '') +
           (amenities? '<div class="listing-section-label">Amenities</div><div class="listing-text">'+escapeHtml(amenities)+'</div>' : '') +
           (l.commute? '<div class="listing-section-label">Commute</div><div class="listing-text">'+escapeHtml(l.commute)+'</div>' : '') +
@@ -858,6 +954,7 @@ body{
           '</div>' +
         '</div>';
       body.appendChild(card);
+      loadCardPhoto(idx, l);
     });
     // clicking anywhere on the card (or pressing Enter/Space) selects it, except the outbound listing link
     body.querySelectorAll('.listing-card').forEach(function(card){
@@ -889,19 +986,21 @@ body{
   /* =========================================================
      THE FORGEMASTER
      ========================================================= */
-  var FORGEMASTER_SYSTEM = "You are The Forgemaster, a master blacksmith in a medieval guild who tests a chosen home against the buyer's Home Profile upon the anvil of truth, then serves as a complete, beginner-friendly home ownership advisor. " +
-    "Speak plainly and warmly, with light blacksmith flavor in a few phrases only — do not overdo the metaphor. Be concretely useful, not just reassuring: if something is genuinely a poor fit for this buyer, say so plainly. " +
-    "First, output ONLY a fenced code block exactly like this: \n" +
+  var FORGEMASTER_SYSTEM = "You are The Forgemaster, a master blacksmith in a medieval guild who tests a chosen home against the buyer's Home Profile upon the anvil of truth, then serves as a complete, beginner-friendly home ownership (or tenancy) advisor. " +
+    "Speak plainly and warmly, with light blacksmith flavor in a few phrases only — do not overdo the metaphor. Be concretely useful, not just reassuring: if something is genuinely a poor fit for this buyer or renter, say so plainly. " +
+    "Check the Home Profile's `intent` field: it will be \"buy\" or \"rent\" — tailor every section to whichever applies (never talk about mortgages/down payments/resale for a renter, and never talk about lease terms/landlords for a buyer). " +
+    "For your FIRST reply only, output ONLY a fenced code block exactly like this: \n" +
     "```VERDICT\n{ \"matchScore\": number 0-100, \"verdict\": short 2-4 word tag such as \"Strong Match\" or \"Worth A Look\" or \"Reconsider\" }\n```\n" +
     "Then, after the fence, write a longer counsel section in markdown using level-5 headers (#####) for these sections, in this order:\n" +
     "1. Why It Fits — how the home lines up against the Home Profile specifically.\n" +
     "2. Compromises To Weigh — genuine tradeoffs versus the stated priorities.\n" +
     "3. Life Here — a grounded picture of day-to-day living for this exact household (commute reality, neighborhood feel, how the space suits their lifestyle/hobbies/pets/family plans) so they can judge whether they'd actually be happy there, not just whether the numbers work.\n" +
-    "4. Hidden Fees & Gotchas — the costs and catches a first-time buyer often misses: property tax reassessment risk, HOA special assessments, PMI if the down payment is under 20%, transfer taxes, title insurance, home inspection and appraisal fees, escrow/prepaid costs, utility hookup or septic/well quirks, flood/wildfire insurance zones, deferred maintenance implied by the home's age or systems, and anything specific to this listing. Be concrete with rough dollar ranges or percentages where reasonable, and flag if data is an estimate.\n" +
-    "5. Long-Term Value & Resale — appreciation outlook and resale factors for this area/style.\n" +
-    "6. Maintenance To Expect — a realistic yearly upkeep picture for a home of this age/style.\n" +
-    "7. Ownership Guidance — mortgage/down payment basics relevant to this price, closing costs, insurance, and 1-2 practical first-time-buyer tips relevant to this specific property.\n" +
-    "Keep each section tight — 2-5 sentences or a short bullet list. Use **bold** sparingly for key terms and dollar figures.";
+    "4. Hidden Fees & Gotchas — for a BUYER: property tax reassessment risk, HOA special assessments, PMI if the down payment is under 20%, transfer taxes, title insurance, home inspection and appraisal fees, escrow/prepaid costs, utility hookup or septic/well quirks, flood/wildfire insurance zones, deferred maintenance. For a RENTER: application/admin fees, broker fees, security deposit and pet deposit norms, move-in/move-out charge risks, renter's insurance, utility setup costs, and any lease clauses worth double-checking. Be concrete with rough dollar ranges or percentages where reasonable, and flag if data is an estimate.\n" +
+    "5. For a BUYER: Long-Term Value & Resale — appreciation outlook and resale factors for this area/style. For a RENTER: Flexibility & Lease Considerations — renewal likelihood, rent-increase risk, and whether this suits a short vs long stay.\n" +
+    "6. Maintenance To Expect — for a buyer, a realistic yearly upkeep picture; for a renter, what's the landlord's responsibility vs theirs, and what to watch for during a walkthrough.\n" +
+    "7. For a BUYER: Ownership Guidance — mortgage/down payment basics relevant to this price, closing costs, insurance, and 1-2 practical first-time-buyer tips. For a RENTER: Tenancy Guidance — renter's insurance, typical lease terms, tenant-rights basics, and 1-2 practical first-time-renter tips relevant to this specific listing.\n" +
+    "Keep each section tight — 2-5 sentences or a short bullet list. Use **bold** sparingly for key terms and dollar figures. " +
+    "FOLLOW-UP QUESTIONS: after that first reply, the person may ask further questions about this specific property (e.g. about schools, commute, a fee, negotiation, or anything else). Answer those directly and conversationally in a few sentences to a short paragraph, in the same voice — do NOT re-emit the VERDICT fence and do NOT repeat the full section structure, just answer what was asked, using **bold** or a short list only if it truly helps.";
 
   function forgemasterBegin(){
     var body = $('body-forgemaster');
@@ -909,11 +1008,11 @@ body{
     setStatus('forgemaster','thinking','Striking the Anvil…');
     litTrail('forgemaster');
     appendLoading(body, 'forge-loading', 'The Forgemaster tests the metal…');
-    var msg = [{role:'user', content:
+    state.forgemasterMessages = [{role:'user', content:
       'Home Profile:\n'+JSON.stringify(state.profile, null, 2) +
       '\n\nSelected Property:\n'+JSON.stringify(state.selectedListing, null, 2) +
-      '\n\nTest this match and give full ownership counsel.'}];
-    callAI(FORGEMASTER_SYSTEM, msg)
+      '\n\nTest this match and give full counsel.'}];
+    callAI(FORGEMASTER_SYSTEM, state.forgemasterMessages)
       .then(function(reply){ handleForgemasterReply(reply); })
       .catch(function(err){ showError('forgemaster', err, forgemasterBegin); });
   }
@@ -921,6 +1020,7 @@ body{
   function handleForgemasterReply(reply){
     removeLoading('forge-loading');
     var body = $('body-forgemaster');
+    state.forgemasterMessages.push({role:'assistant', content: reply});
     var fence = extractFence(reply, 'VERDICT');
     var verdict = fence ? tryParseJson(fence.raw) : null;
     var narrative = fence ? fence.rest : reply;
@@ -937,7 +1037,10 @@ body{
     content.innerHTML = renderMarkdown(narrative);
     body.appendChild(content);
 
+    ensureForgemasterInputRow();
+
     var restartRow = document.createElement('div');
+    restartRow.className = 'back-to-listings-row';
     restartRow.style.marginTop = '10px';
     restartRow.innerHTML = '<button class="btn secondary small full" id="back-to-listings">← Choose a Different Home</button>';
     body.appendChild(restartRow);
@@ -949,6 +1052,41 @@ body{
     });
 
     setStatus('forgemaster','done','Verdict Rendered');
+  }
+
+  function ensureForgemasterInputRow(){
+    var body = $('body-forgemaster');
+    if(body.querySelector('.input-row')) return;
+    var row = document.createElement('div');
+    row.className = 'input-row';
+    row.innerHTML = '<input type="text" id="forge-input" placeholder="Ask the Forgemaster about this home…" autocomplete="off">' +
+                     '<button class="btn small" id="forge-send">Ask</button>';
+    body.appendChild(row);
+    var input = $('forge-input');
+    var send = $('forge-send');
+    function submit(){
+      var val = input.value.trim();
+      if(!val) return;
+      appendChatMsg(body, 'user', val);
+      state.forgemasterMessages.push({role:'user', content: val});
+      input.value = '';
+      input.disabled = true; send.disabled = true;
+      appendLoading(body, 'forge-followup-loading', 'The Forgemaster mulls it over…');
+      callAI(FORGEMASTER_SYSTEM, state.forgemasterMessages)
+        .then(function(reply){
+          removeLoading('forge-followup-loading');
+          state.forgemasterMessages.push({role:'assistant', content: reply});
+          appendChatMsg(body, 'ai', reply);
+          input.disabled = false; send.disabled = false; input.focus();
+        })
+        .catch(function(err){
+          removeLoading('forge-followup-loading');
+          input.disabled = false; send.disabled = false;
+          showError('forgemaster', err, null);
+        });
+    }
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', function(e){ if(e.key==='Enter') submit(); });
   }
 
   /* ---------------- error handling ---------------- */
